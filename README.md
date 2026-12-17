@@ -1,5 +1,5 @@
 # Olist E-Commerce SQL & BI Analytics Dashboard
-
+**Live Demo:** [https://ecommerce-sql-analytics-cdqmvr4axoe8oemrnaotpo.streamlit.app](https://ecommerce-sql-analytics-cdqmvr4axoe8oemrnaotpo.streamlit.app)
 An end-to-end relational SQL analytics and Business Intelligence platform built on the **Olist Brazilian E-Commerce dataset** (7 normalized tables, 99,441 total orders, 96,478 delivered orders, 96,096 unique customers). Engineered with **SQLite, pure analytical SQL (CTEs, Window Functions, Cohort Retention, RFM Scoring, Pareto Deciles), Python, Plotly, and Streamlit**.
 
 ## Key Business Findings (Verified via SQL)
