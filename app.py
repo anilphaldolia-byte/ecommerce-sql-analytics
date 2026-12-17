@@ -14,7 +14,7 @@ from plotly.subplots import make_subplots
 
 DB_PATH = Path("data/olist_analytics.db")
 DB_GZ_PATH = Path("data/olist_analytics.db.gz")
-SQL_DIR = Path("sql_queries")
+SQL_DIR = Path("sql_queries") if Path("sql_queries").exists() else Path(".")
 
 st.set_page_config(
     page_title="Olist E-Commerce SQL & BI Analytics",
