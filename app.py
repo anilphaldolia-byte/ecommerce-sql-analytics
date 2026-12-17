@@ -22,17 +22,6 @@ st.set_page_config(
     layout="wide",
 )
 
-SEGMENT_PLAYBOOK = {
-    "Champions": "VIP perks, early-access launches, referral rewards",
-    "Loyal Repeat Buyers": "Win-back bundle offers & tiered loyalty cashback",
-    "High-Value Recent": "Urgent 30-day second-order coupon to convert to repeat",
-    "Recent Regulars": "Cross-sell email flow based on first-order category",
-    "Big Spenders at Risk": "High-priority reactivation campaign + free shipping",
-    "Needs Attention": "Category reminder + limited-time discount nudge",
-    "Hibernating": "Low-cost automated re-engagement or suppress paid ads",
-}
-
-
 INDEX_SQL = [
     "CREATE INDEX IF NOT EXISTS idx_customers_unique_id ON customers(customer_unique_id)",
     "CREATE INDEX IF NOT EXISTS idx_orders_customer_id ON orders(customer_id)",
@@ -44,6 +33,16 @@ INDEX_SQL = [
     "CREATE INDEX IF NOT EXISTS idx_payments_order_id ON order_payments(order_id)",
     "CREATE INDEX IF NOT EXISTS idx_reviews_order_id ON order_reviews(order_id)",
 ]
+
+SEGMENT_PLAYBOOK = {
+    "Champions": "VIP perks, early-access launches, referral rewards",
+    "Loyal Repeat Buyers": "Win-back bundle offers & tiered loyalty cashback",
+    "High-Value Recent": "Urgent 30-day second-order coupon to convert to repeat",
+    "Recent Regulars": "Cross-sell email flow based on first-order category",
+    "Big Spenders at Risk": "High-priority reactivation campaign + free shipping",
+    "Needs Attention": "Category reminder + limited-time discount nudge",
+    "Hibernating": "Low-cost automated re-engagement or suppress paid ads",
+}
 
 
 def ensure_database() -> Path:
@@ -110,8 +109,11 @@ def run_readonly_sql(query: str) -> tuple[pd.DataFrame, float]:
     db_file = ensure_database()
     uri = f"{db_file.resolve().as_uri()}?mode=ro"
     start = time.perf_counter()
-    with sqlite3.connect(uri, uri=True) as conn:
+    conn = sqlite3.connect(uri, uri=True)
+    try:
         df = pd.read_sql_query(query, conn)
+    finally:
+        conn.close()
     elapsed_ms = round((time.perf_counter() - start) * 1000.0, 1)
     return df, elapsed_ms
 
@@ -141,6 +143,9 @@ def load_schema_info() -> dict[str, pd.DataFrame]:
     return schema
 
 
+# Ensure database is unpacked & indexed BEFORE cached queries execute
+ensure_database()
+
 # Load all 5 core SQL queries (single source of truth)
 df_kpi_raw, kpi_ms, _ = load_query_file("01_kpi_summary.sql")
 df_cohort, cohort_ms, _ = load_query_file("02_cohort_retention.sql")
@@ -164,7 +169,6 @@ with st.sidebar:
     df_kpi_scope = df_kpi_raw.copy()
     if not include_2016:
         df_kpi_scope = df_kpi_scope[df_kpi_scope["order_month"] >= "2017-01"].reset_index(drop=True)
-        # First visible month ka MoM% compare karne se bachne ke liye blank karein
         df_kpi_scope.loc[0, "mom_growth_pct"] = np.nan
 
     all_months = df_kpi_scope["order_month"].tolist()
@@ -364,9 +368,10 @@ with tab_cohort:
     )
 
     k1, k2, k3 = st.columns(3)
-   k1.metric("Avg M+1 Retention", f"{m1_avg:.2f}%", "All 2017–2018 cohorts", delta_color="off")
-   k2.metric("Best M+1 Retention", f"{m1_max:.2f}%", "Peak monthly cohort", delta_color="off")
-   k3.metric("Largest Cohort", f"{int(cohort_sizes_df['cohort_size'].max()):,}", "New buyers in 1 month", delta_color="off")
+    k1.metric("Avg M+1 Retention", f"{m1_avg:.2f}%", "All 2017–2018 cohorts", delta_color="off")
+    k2.metric("Best M+1 Retention", f"{m1_max:.2f}%", "Peak monthly cohort", delta_color="off")
+    k3.metric("Largest Cohort", f"{int(cohort_sizes_df['cohort_size'].max()):,}", "New buyers in 1 month", delta_color="off")
+
     st.warning(
         "**Strategic Diagnosis:** Across 2017–2018 cohorts, fewer than **1% of buyers** return in the "
         "following month. Shifting even 5% of marketing spend from cold acquisition toward post-delivery "
@@ -412,6 +417,10 @@ with tab_rfm:
         st.plotly_chart(fig_rfm_bar, use_container_width=True)
 
     with col_r2:
+        text_positions = [
+            "bottom center" if seg == "High-Value Recent" else "top center"
+            for seg in df_rfm["customer_segment"]
+        ]
         fig_rfm_scatter = px.scatter(
             df_rfm,
             x="avg_recency_days",
@@ -426,7 +435,11 @@ with tab_rfm:
                 "avg_monetary_value": "Avg Spend per Customer (R$)",
             },
         )
-        fig_rfm_scatter.update_traces(textposition="top center", textfont_size=10, cliponaxis=False)
+        fig_rfm_scatter.update_traces(
+            textposition=text_positions,
+            textfont_size=10,
+            cliponaxis=False,
+        )
         fig_rfm_scatter.update_layout(
             showlegend=False,
             yaxis_range=[0, 445],
@@ -461,8 +474,8 @@ with tab_ops:
         fig_sla_score.update_layout(
             yaxis_range=[0, 5.2],
             coloraxis_showscale=False,
-            height=390,
-            margin=dict(l=20, r=20, t=55, b=20),
+            height=420,
+            margin=dict(l=20, r=20, t=55, b=80),
         )
         st.plotly_chart(fig_sla_score, use_container_width=True)
 
