@@ -1,0 +1,7 @@
+venv/
+__pycache__/
+data/raw/
+data/olist_analytics.db
+data/olist_analytics.db.gz
+data/_*
+*.zip
